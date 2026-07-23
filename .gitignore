@@ -20,5 +20,8 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Configuración local del asistente (específica de esta máquina)
+.claude/
+
 # Cobertura de pruebas
 coverage/
