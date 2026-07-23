@@ -1,0 +1,100 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: supportflow-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - supportflow_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  auth-api:
+    build: ./auth-api
+    container_name: supportflow-auth-api
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "4001:4001"
+    environment:
+      NODE_ENV: production
+      PORT: 4001
+      MONGO_URI: mongodb://mongo:27017/supportflow_auth
+      JWT_SECRET: ${JWT_SECRET:-supportflow-docker-secret-change-me}
+      JWT_EXPIRES_IN: 1d
+      BCRYPT_SALT_ROUNDS: 10
+      CORS_ORIGIN: http://localhost:${FRONTEND_PORT:-8080},http://127.0.0.1:${FRONTEND_PORT:-8080},http://localhost:5500,http://127.0.0.1:5500,http://localhost:5501,http://127.0.0.1:5501
+      RATE_LIMIT_WINDOW_MS: 900000
+      RATE_LIMIT_MAX: 300
+      LOGIN_RATE_LIMIT_WINDOW_MS: 600000
+      LOGIN_RATE_LIMIT_MAX: 10
+      METRICS_BUFFER_SIZE: 200
+
+  incidents-api:
+    build: ./incidents-api
+    container_name: supportflow-incidents-api
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "4002:4002"
+    environment:
+      NODE_ENV: production
+      PORT: 4002
+      MONGO_URI: mongodb://mongo:27017/supportflow_incidents
+      JWT_SECRET: ${JWT_SECRET:-supportflow-docker-secret-change-me}
+      CORS_ORIGIN: http://localhost:${FRONTEND_PORT:-8080},http://127.0.0.1:${FRONTEND_PORT:-8080},http://localhost:5500,http://127.0.0.1:5500,http://localhost:5501,http://127.0.0.1:5501
+      RATE_LIMIT_WINDOW_MS: 900000
+      RATE_LIMIT_MAX: 300
+      METRICS_BUFFER_SIZE: 200
+      REPORT_MAX_ROWS: 500
+      AUTH_MONGO_URI: mongodb://mongo:27017/supportflow_auth
+
+  frontend:
+    build: .
+    container_name: supportflow-frontend
+    restart: unless-stopped
+    depends_on:
+      - auth-api
+      - incidents-api
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+
+  # Servicios de siembra de datos, bajo demanda (no arrancan con "up"):
+  #   docker compose --profile seed run --rm auth-seed
+  #   docker compose --profile seed run --rm incidents-seed
+  auth-seed:
+    build: ./auth-api
+    profiles: ["seed"]
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      MONGO_URI: mongodb://mongo:27017/supportflow_auth
+      JWT_SECRET: ${JWT_SECRET:-supportflow-docker-secret-change-me}
+      BCRYPT_SALT_ROUNDS: 10
+    command: ["node", "src/scripts/seed.js"]
+
+  incidents-seed:
+    build: ./incidents-api
+    profiles: ["seed"]
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      MONGO_URI: mongodb://mongo:27017/supportflow_incidents
+      JWT_SECRET: ${JWT_SECRET:-supportflow-docker-secret-change-me}
+      AUTH_MONGO_URI: mongodb://mongo:27017/supportflow_auth
+    command: ["node", "src/scripts/seed.js"]
+
+volumes:
+  supportflow_mongo_data:
