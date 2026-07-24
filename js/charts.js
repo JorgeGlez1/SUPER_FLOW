@@ -43,10 +43,10 @@ const SupportFlowCharts = (() => {
     make("trendChart", {
       type: "line",
       data: {
-        labels: summary.porMes.labels,
+        labels: summary.porDia.labels,
         datasets: [
-          { label: "Registradas", data: summary.porMes.registradas, borderColor: palette[0], backgroundColor: "rgba(52,87,213,.12)", fill: true, tension: 0.35, pointRadius: 3 },
-          { label: "Resueltas", data: summary.porMes.resueltas, borderColor: palette[1], backgroundColor: "transparent", tension: 0.35, pointRadius: 3 }
+          { label: "Registradas", data: summary.porDia.registradas, borderColor: palette[0], backgroundColor: "rgba(52,87,213,.12)", fill: true, tension: 0.35, pointRadius: 3 },
+          { label: "Resueltas", data: summary.porDia.resueltas, borderColor: palette[1], backgroundColor: "transparent", tension: 0.35, pointRadius: 3 }
         ]
       },
       options: { scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } }

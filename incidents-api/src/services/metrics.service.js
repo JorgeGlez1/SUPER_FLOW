@@ -24,7 +24,9 @@ async function getSummary() {
     porUsuarioCreador,
     porMesRegistradas,
     porMesResueltas,
-    resolucionPorCategoria
+    resolucionPorCategoria,
+    porDiaRegistradas,
+    porDiaResueltas
   ] = await Promise.all([
     incidentRepository.countAll(),
     incidentRepository.aggregate([{ $group: { _id: "$estado", count: { $sum: 1 } } }]),
@@ -60,11 +62,26 @@ async function getSummary() {
         }
       },
       { $group: { _id: "$categoria", promedioHoras: { $avg: "$horas" } } }
+    ]),
+    incidentRepository.aggregate([
+      { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } }, count: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+      { $limit: 30 }
+    ]),
+    incidentRepository.aggregate([
+      { $match: { estado: "Resuelta", fechaResolucion: { $ne: null } } },
+      { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$fechaResolucion" } }, count: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+      { $limit: 30 }
     ])
   ]);
 
   const mesLabels = Array.from(
     new Set([...porMesRegistradas.map((item) => item._id), ...porMesResueltas.map((item) => item._id)])
+  ).sort();
+
+  const diaLabels = Array.from(
+    new Set([...porDiaRegistradas.map((item) => item._id), ...porDiaResueltas.map((item) => item._id)])
   ).sort();
 
   const avgResolutionOverall = resolucionPorCategoria.length
@@ -96,6 +113,11 @@ async function getSummary() {
       labels: mesLabels,
       registradas: fillCounts(mesLabels, porMesRegistradas),
       resueltas: fillCounts(mesLabels, porMesResueltas)
+    },
+    porDia: {
+      labels: diaLabels,
+      registradas: fillCounts(diaLabels, porDiaRegistradas),
+      resueltas: fillCounts(diaLabels, porDiaResueltas)
     },
     resolucionPorCategoria: {
       labels: resolucionPorCategoria.map((item) => item._id),

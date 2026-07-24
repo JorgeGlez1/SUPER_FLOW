@@ -145,7 +145,7 @@ const SupportFlowData = (() => {
 
   // ----- Incidencias -----
   async function getIncidents() {
-    const query = buildQueryString({ limit: 200, sortBy: "createdAt", sortOrder: "desc" });
+    const query = buildQueryString({ limit: 100, sortBy: "createdAt", sortOrder: "desc" });
     const response = await incidentsApi.get(`/incidencias${query}`);
     return response.data.map(mapIncident);
   }
